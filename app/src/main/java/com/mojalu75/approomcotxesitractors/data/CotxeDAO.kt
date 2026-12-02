@@ -18,6 +18,9 @@ interface CotxeDAO {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun afegirCotxe(cotxe: Cotxe)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(cotxes: List<Cotxe>)
+
 
     //select all
     @Query("SELECT * FROM Car ORDER BY year DESC")

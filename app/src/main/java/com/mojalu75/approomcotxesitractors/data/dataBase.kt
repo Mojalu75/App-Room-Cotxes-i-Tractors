@@ -4,9 +4,7 @@ import android.content.Context
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
-import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.execSQL
 
 @Database(
     entities = [Cotxe::class, Tractor::class],
@@ -23,36 +21,55 @@ abstract class dataBase : RoomDatabase() {
         @Volatile
         private var INSTANCE: dataBase? = null
 
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
-            override suspend fun migrate(connection: SQLiteConnection) {
-                connection.execSQL(
-                    "CREATE TABLE IF NOT EXISTS `Truck` (" +
-                        "`year` INTEGER NOT NULL, " +
-                        "`fuel` TEXT NOT NULL, " +
-                        "`brand` TEXT NOT NULL, " +
-                        "`hp` INTEGER NOT NULL, " +
-                        "`Id` INTEGER PRIMARY KEY AUTOINCREMENT)"
-                )
-            }
-        }
-
         fun getDatabase(context: Context): dataBase {
+            // if the INSTANCE is not null, then return it,
+            // if it is, then create the database
             if (INSTANCE == null) {
                 synchronized(this) {
+                    // Pass the database to the INSTANCE
                     INSTANCE = buildDatabase(context)
                 }
             }
+            // Return database.
             return INSTANCE!!
         }
-
         private fun buildDatabase(context: Context): dataBase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 dataBase::class.java,
                 "cotxes_database"
-            )
-                .addMigrations(MIGRATION_1_2)
+            ).fallbackToDestructiveMigration(true)
+                // Afegim el Callback abans de fer .build()
+                .addCallback(DatabaseCallback())
                 .build()
         }
     }
+    // Classe interna per gestionar la creació inicial
+    private class DatabaseCallback : RoomDatabase.Callback() {
+        override suspend fun onCreate(connection: SQLiteConnection) {
+            super.onCreate(connection)
+
+            // S'executa NOMÉS la primera vegada que es crea la BDD al mòbil
+            INSTANCE?.let { database ->
+                populateDatabase(database.cotxeDao())
+            }
+        }
+
+        suspend fun populateDatabase(tascaDao: CotxeDAO) {
+            // Dades inicials d'exemple
+            val dadesInicials = listOf(
+                Cotxe(any = 2022, combustible = "Gasolina", marca = "Seat León", cavalls = 150),
+                Cotxe(any = 2021, combustible = "Dièsel", marca = "Volkswagen Golf", cavalls = 115),
+                Cotxe(any = 2023, combustible = "Híbrid", marca = "Toyota Corolla", cavalls = 140),
+                Cotxe(any = 2024, combustible = "Elèctric", marca = "Tesla Model 3", cavalls = 283),
+                Cotxe(any = 2019, combustible = "Gasolina", marca = "Ford Focus", cavalls = 125),
+                Cotxe(any = 2020, combustible = "Dièsel", marca = "Audi A3", cavalls = 150),
+                Cotxe(any = 2023, combustible = "Híbrid", marca = "Hyundai Tucson", cavalls = 230),
+                Cotxe(any = 2018, combustible = "Gasolina", marca = "Peugeot 208", cavalls = 110)
+            )
+
+            tascaDao.insertAll(dadesInicials)
+        }
+    }
+
 }
